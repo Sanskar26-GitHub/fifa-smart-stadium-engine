@@ -4,7 +4,8 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, HTMLResponse
+import os
 from fastapi.exceptions import RequestValidationError
 
 from app.schemas.payloads import SensorTelemetryInput, OperationalDirectiveResponse
@@ -77,6 +78,15 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
             "details": clean_errors
         }
     )
+
+
+@app.get("/", response_class=HTMLResponse)
+async def serve_dashboard():
+    """Serves the main Smart Stadium telemetry dashboard UI."""
+    template_path = os.path.join(os.path.dirname(__file__), "templates", "index.html")
+    with open(template_path, "r", encoding="utf-8") as f:
+        html_content = f.read()
+    return HTMLResponse(content=html_content)
 
 
 @app.get("/health")

@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Stadium Engine - Live Telemetry</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --panel-bg: rgba(20, 26, 40, 0.7);
+            --border-color: rgba(255, 255, 255, 0.1);
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --nominal: #10b981;
+            --nominal-glow: rgba(16, 185, 129, 0.4);
+            --alert: #ef4444;
+            --alert-glow: rgba(239, 68, 68, 0.4);
+            --terminal-bg: #0f172a;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(circle at 15% 50%, rgba(59, 130, 246, 0.1), transparent 25%),
+                radial-gradient(circle at 85% 30%, rgba(16, 185, 129, 0.05), transparent 25%);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            max-width: 1200px;
+            width: 100%;
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--border-color);
+            border-radius: 24px;
+            padding: 2.5rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel:hover {
+            border-color: rgba(255, 255, 255, 0.2);
+            box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.6);
+        }
+
+        h2 {
+            font-size: 1.75rem;
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+            letter-spacing: -0.025em;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        label {
+            display: block;
+            font-size: 0.875rem;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        input {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1rem;
+            color: var(--text-main);
+            font-family: 'Outfit', sans-serif;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            outline: none;
+        }
+
+        input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+        }
+
+        button {
+            width: 100%;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            padding: 1.25rem;
+            font-size: 1.125rem;
+            font-weight: 600;
+            font-family: 'Outfit', sans-serif;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 1rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        button:hover {
+            background: var(--primary-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px -10px var(--primary);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        /* Status Display */
+        .status-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .status-indicator {
+            padding: 2rem;
+            border-radius: 16px;
+            text-align: center;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid var(--border-color);
+            transition: all 0.5s ease;
+        }
+
+        .status-indicator h3 {
+            font-size: 1rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 0.5rem;
+        }
+
+        .status-indicator .state-text {
+            font-size: 2.5rem;
+            font-weight: 600;
+            letter-spacing: -0.05em;
+            text-shadow: 0 0 20px rgba(255,255,255,0.1);
+        }
+
+        /* Terminal Console */
+        .terminal {
+            background: var(--terminal-bg);
+            border-radius: 16px;
+            padding: 1.5rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem;
+            flex-grow: 1;
+            border: 1px solid rgba(255,255,255,0.05);
+            box-shadow: inset 0 2px 10px rgba(0,0,0,0.5);
+            overflow-y: auto;
+            position: relative;
+            min-height: 250px;
+        }
+
+        .terminal-header {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            text-transform: uppercase;
+        }
+
+        .terminal-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+        .dot-red { background: #ef4444; }
+        .dot-yellow { background: #eab308; }
+        .dot-green { background: #10b981; }
+
+        .console-line {
+            margin-bottom: 0.75rem;
+            line-height: 1.5;
+            opacity: 0;
+            animation: fadeIn 0.3s forwards;
+            word-wrap: break-word;
+        }
+
+        .prompt::before {
+            content: ">> ";
+            color: var(--primary);
+        }
+
+        .highlight {
+            color: #fbbf24;
+        }
+
+        /* Dynamic States */
+        .state-nominal {
+            background: rgba(16, 185, 129, 0.1);
+            border-color: var(--nominal);
+            box-shadow: 0 0 30px var(--nominal-glow);
+        }
+        .state-nominal .state-text { color: var(--nominal); }
+
+        .state-alert {
+            background: rgba(239, 68, 68, 0.1);
+            border-color: var(--alert);
+            box-shadow: 0 0 30px var(--alert-glow);
+        }
+        .state-alert .state-text { color: var(--alert); }
+        
+        .state-fallback {
+            background: rgba(245, 158, 11, 0.1);
+            border-color: #f59e0b;
+            box-shadow: 0 0 30px rgba(245, 158, 11, 0.4);
+        }
+        .state-fallback .state-text { color: #f59e0b; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (max-width: 900px) {
+            .dashboard { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="dashboard">
+        <!-- Input Panel -->
+        <div class="panel">
+            <h2>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                Telemetry Ingestion
+            </h2>
+            <form id="telemetryForm">
+                <div class="form-group">
+                    <label for="gate_id">Gate ID (Alphanumeric)</label>
+                    <input type="text" id="gate_id" value="GateA" required pattern="^[a-zA-Z0-9]+$">
+                </div>
+                <div class="form-group">
+                    <label for="current_crowd_count">Current Crowd Count</label>
+                    <input type="number" id="current_crowd_count" value="950" min="0" required>
+                </div>
+                <div class="form-group">
+                    <label for="max_capacity">Max Capacity</label>
+                    <input type="number" id="max_capacity" value="1000" min="1" required>
+                </div>
+                <div class="form-group">
+                    <label for="sector">Sector</label>
+                    <input type="text" id="sector" value="North" required>
+                </div>
+                <button type="submit" id="submitBtn">Execute Simulation</button>
+            </form>
+        </div>
+
+        <!-- Output Panel -->
+        <div class="panel status-panel">
+            <div id="statusIndicator" class="status-indicator">
+                <h3>System Status</h3>
+                <div id="statusText" class="state-text">STANDBY</div>
+            </div>
+
+            <div class="terminal">
+                <div class="terminal-header">
+                    <div class="terminal-dot dot-red"></div>
+                    <div class="terminal-dot dot-yellow"></div>
+                    <div class="terminal-dot dot-green"></div>
+                    <span style="margin-left: 10px; letter-spacing: 0.1em; font-weight: 600;">Marshal Directives</span>
+                </div>
+                <div id="consoleOutput">
+                    <div class="console-line prompt text-muted">System idle. Awaiting physical telemetry array data...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('telemetryForm');
+        const btn = document.getElementById('submitBtn');
+        const statusIndicator = document.getElementById('statusIndicator');
+        const statusText = document.getElementById('statusText');
+        const consoleOutput = document.getElementById('consoleOutput');
+
+        function appendConsole(text, isPrompt = false, isHighlight = false) {
+            const div = document.createElement('div');
+            div.className = 'console-line';
+            if (isPrompt) div.classList.add('prompt');
+            if (isHighlight) div.classList.add('highlight');
+            div.textContent = text;
+            consoleOutput.appendChild(div);
+            consoleOutput.scrollTop = consoleOutput.scrollHeight;
+        }
+
+        function clearConsole() {
+            consoleOutput.innerHTML = '';
+        }
+
+        function setStatus(state) {
+            statusIndicator.className = 'status-indicator';
+            
+            if (state === 'NOMINAL') {
+                statusIndicator.classList.add('state-nominal');
+                statusText.textContent = 'NOMINAL';
+            } else if (state === 'FALLBACK_ACTIVE') {
+                statusIndicator.classList.add('state-fallback');
+                statusText.textContent = 'FALLBACK_ACTIVE';
+            } else if (state === 'STANDBY') {
+                statusText.textContent = 'STANDBY';
+            } else {
+                // Catch-all for ACTIVE_REROUTING etc.
+                statusIndicator.classList.add('state-alert');
+                statusText.textContent = state;
+            }
+        }
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            // UI Loading state
+            btn.textContent = 'Processing...';
+            btn.disabled = true;
+            clearConsole();
+            appendConsole('Transmitting telemetry burst to AI Orchestrator...', true);
+
+            const payload = {
+                gate_id: document.getElementById('gate_id').value,
+                current_crowd_count: parseInt(document.getElementById('current_crowd_count').value),
+                max_capacity: parseInt(document.getElementById('max_capacity').value),
+                sector: document.getElementById('sector').value
+            };
+
+            appendConsole(`Payload: ${JSON.stringify(payload)}`);
+
+            try {
+                const response = await fetch('/api/v1/telemetry', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    const errData = await response.json();
+                    setStatus('API_VALIDATION_ERROR');
+                    appendConsole(`HTTP ${response.status}: Payload Rejected`, true, true);
+                    appendConsole(JSON.stringify(errData, null, 2));
+                    throw new Error('API Validation Error');
+                }
+
+                const data = await response.json();
+                
+                // Update Status UI Panel
+                setStatus(data.status);
+                
+                // Print Marshal Directives dynamically
+                appendConsole(`Response Status Resolved: [${data.status}]`, true);
+                
+                if (data.dynamic_rerouting_strategy) {
+                    appendConsole('BROADCAST STRATEGY:', false, true);
+                    appendConsole(`"${data.dynamic_rerouting_strategy}"`);
+                }
+
+                if (data.primary_action_path && data.primary_action_path.length > 0) {
+                    appendConsole(`PHYSICAL BYPASS PATH: ${data.primary_action_path.join(' ➔ ')}`, false, true);
+                }
+
+                appendConsole(`TARGET AUDIENCE DEPLOYMENT: ${data.target_audience}`);
+
+            } catch (error) {
+                if (error.message !== 'API Validation Error') {
+                    setStatus('NETWORK_ERROR');
+                    appendConsole(`NETWORK TRACE ERROR: ${error.message}`, true, true);
+                }
+            } finally {
+                btn.textContent = 'Execute Simulation';
+                btn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
