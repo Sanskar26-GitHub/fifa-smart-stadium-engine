@@ -47,11 +47,12 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Smart Stadium & Tournament Operations Engine",
-    description="High-efficiency, GenAI-enabled backend platform.",
+    title="FIFA Smart Stadium Engine",
     version="1.0.0",
+    openapi_url="/openapi.json",  # Explicitly forces the path to remain at root
+    docs_url="/docs",
     lifespan=lifespan
-)
+    )
 
 
 @app.exception_handler(RequestValidationError)
