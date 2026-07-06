@@ -21,6 +21,7 @@
             --alert: #ef4444;
             --alert-glow: rgba(239, 68, 68, 0.4);
             --terminal-bg: #0f172a;
+            --focus-ring: rgba(59, 130, 246, 0.8);
         }
 
         * {
@@ -41,6 +42,24 @@
             align-items: center;
             justify-content: center;
             padding: 2rem;
+        }
+        
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+
+        /* Focus States for Accessibility */
+        input:focus-visible, button:focus-visible {
+            outline: 3px solid var(--focus-ring);
+            outline-offset: 3px;
         }
 
         .dashboard {
@@ -77,6 +96,12 @@
             display: flex;
             align-items: center;
             gap: 0.75rem;
+        }
+
+        fieldset {
+            border: none;
+            padding: 0;
+            margin: 0;
         }
 
         .form-group {
@@ -215,6 +240,7 @@
         .prompt::before {
             content: ">> ";
             color: var(--primary);
+            font-weight: bold;
         }
 
         .highlight {
@@ -255,54 +281,68 @@
 </head>
 <body>
 
-    <div class="dashboard">
+    <header class="sr-only">
+        <h1>Smart Stadium Telemetry Dashboard</h1>
+    </header>
+
+    <main class="dashboard">
         <!-- Input Panel -->
-        <div class="panel">
-            <h2>
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        <section class="panel" aria-labelledby="form-heading">
+            <h2 id="form-heading">
+                <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
                 Telemetry Ingestion
             </h2>
-            <form id="telemetryForm">
-                <div class="form-group">
-                    <label for="gate_id">Gate ID (Alphanumeric)</label>
-                    <input type="text" id="gate_id" value="GateA" required pattern="^[a-zA-Z0-9]+$">
-                </div>
-                <div class="form-group">
-                    <label for="current_crowd_count">Current Crowd Count</label>
-                    <input type="number" id="current_crowd_count" value="950" min="0" required>
-                </div>
-                <div class="form-group">
-                    <label for="max_capacity">Max Capacity</label>
-                    <input type="number" id="max_capacity" value="1000" min="1" required>
-                </div>
-                <div class="form-group">
-                    <label for="sector">Sector</label>
-                    <input type="text" id="sector" value="North" required>
-                </div>
+            <form id="telemetryForm" aria-label="Sensor Data Input Form">
+                <fieldset>
+                    <legend class="sr-only">Sensor Details</legend>
+                    <div class="form-group">
+                        <label for="gate_id">Gate ID (Alphanumeric)</label>
+                        <input type="text" id="gate_id" name="gate_id" value="GateA" required pattern="^[a-zA-Z0-9]+$" aria-describedby="gate_id_desc">
+                        <span id="gate_id_desc" class="sr-only">Must be an alphanumeric string representing the stadium gate.</span>
+                    </div>
+                    <div class="form-group">
+                        <label for="current_crowd_count">Current Crowd Count</label>
+                        <input type="number" id="current_crowd_count" name="current_crowd_count" value="950" min="0" required aria-describedby="current_crowd_count_desc">
+                        <span id="current_crowd_count_desc" class="sr-only">The current number of people recorded at the gate.</span>
+                    </div>
+                    <div class="form-group">
+                        <label for="max_capacity">Max Capacity</label>
+                        <input type="number" id="max_capacity" name="max_capacity" value="1000" min="1" required aria-describedby="max_capacity_desc">
+                        <span id="max_capacity_desc" class="sr-only">The maximum safe capacity limit for the gate.</span>
+                    </div>
+                    <div class="form-group">
+                        <label for="sector">Sector</label>
+                        <input type="text" id="sector" name="sector" value="North" required aria-describedby="sector_desc">
+                        <span id="sector_desc" class="sr-only">The physical stadium sector this gate belongs to.</span>
+                    </div>
+                </fieldset>
                 <button type="submit" id="submitBtn">Execute Simulation</button>
             </form>
-        </div>
+        </section>
 
         <!-- Output Panel -->
-        <div class="panel status-panel">
-            <div id="statusIndicator" class="status-indicator">
+        <section class="panel status-panel" aria-labelledby="status-heading">
+            <h2 id="status-heading" class="sr-only">System Status Output</h2>
+            
+            <div id="statusIndicator" class="status-indicator" aria-live="polite" aria-atomic="true">
                 <h3>System Status</h3>
                 <div id="statusText" class="state-text">STANDBY</div>
             </div>
 
             <div class="terminal">
-                <div class="terminal-header">
+                <div class="terminal-header" aria-hidden="true">
                     <div class="terminal-dot dot-red"></div>
                     <div class="terminal-dot dot-yellow"></div>
                     <div class="terminal-dot dot-green"></div>
                     <span style="margin-left: 10px; letter-spacing: 0.1em; font-weight: 600;">Marshal Directives</span>
                 </div>
-                <div id="consoleOutput">
+                <!-- Console Output Region for Screen Readers -->
+                <div id="consoleOutput" aria-live="assertive" role="log" aria-atomic="false">
                     <div class="console-line prompt text-muted">System idle. Awaiting physical telemetry array data...</div>
                 </div>
             </div>
-        </div>
-    </div>
+        </section>
+    </main>
 
     <script>
         const form = document.getElementById('telemetryForm');
@@ -337,7 +377,6 @@
             } else if (state === 'STANDBY') {
                 statusText.textContent = 'STANDBY';
             } else {
-                // Catch-all for ACTIVE_REROUTING etc.
                 statusIndicator.classList.add('state-alert');
                 statusText.textContent = state;
             }
@@ -349,6 +388,7 @@
             // UI Loading state
             btn.textContent = 'Processing...';
             btn.disabled = true;
+            btn.setAttribute('aria-busy', 'true');
             clearConsole();
             appendConsole('Transmitting telemetry burst to AI Orchestrator...', true);
 
@@ -403,6 +443,10 @@
             } finally {
                 btn.textContent = 'Execute Simulation';
                 btn.disabled = false;
+                btn.removeAttribute('aria-busy');
+                
+                // Return focus to the submit button after processing so screen reader users know it finished
+                btn.focus();
             }
         });
     </script>
