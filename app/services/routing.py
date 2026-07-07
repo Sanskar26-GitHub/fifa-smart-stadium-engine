@@ -1,20 +1,24 @@
 """Algorithmic pathfinding tool."""
 
 from collections import deque
-from typing import Any
+from typing import Any, Dict, List, Optional
 
 
 class StadiumRoutingService:
-    """
-    High-performance routing service for stadium operations.
+    """High-performance routing service for stadium operations.
+
     Maintains an in-memory graph representation of the stadium zones and walkways.
     """
 
-    def __init__(self, graph: dict[str, list[str]] | None = None) -> None:
-        """
-        Initialize the routing service with a stadium topology.
+    def __init__(self, graph: Optional[Dict[str, List[str]]] = None) -> None:
+        """Initialize the routing service with a stadium topology.
+
         If no graph is provided, a default stadium topology is used to keep 
         memory overhead minimal (bytes).
+
+        Args:
+            graph (Optional[Dict[str, List[str]]]): A mapping of node IDs to lists of connected node IDs.
+                Defaults to None, which loads a default stadium topology.
         """
         if graph is None:
             # Default stadium topology mapping gates and internal zones.
@@ -35,10 +39,17 @@ class StadiumRoutingService:
         else:
             self.graph = graph
 
-    def _get_utilization(self, gate_id: str, capacities: dict[str, Any]) -> float:
-        """
-        Helper method to parse and calculate capacity utilization 
-        from various potential dictionary structures.
+    def _get_utilization(self, gate_id: str, capacities: Dict[str, Any]) -> float:
+        """Helper method to parse and calculate capacity utilization.
+
+        Parses capacity data from various potential dictionary structures.
+
+        Args:
+            gate_id (str): The identifier of the gate to check.
+            capacities (Dict[str, Any]): The dictionary containing capacity information for gates.
+
+        Returns:
+            float: The calculated utilization ratio (0.0 to 1.0).
         """
         cap = capacities.get(gate_id)
         if cap is None:
@@ -58,20 +69,19 @@ class StadiumRoutingService:
             
         return 1.0  # Default to full if format is unknown
 
-    async def calculate_optimal_evacuation_path(self, congested_gate: str, current_gate_capacities: dict[str, Any]) -> list[str]:
-        """
-        Calculates the shortest path to the nearest adjacent gate where capacity 
-        utilization is under 60%.
-        
+    async def calculate_optimal_evacuation_path(self, congested_gate: str, current_gate_capacities: Dict[str, Any]) -> List[str]:
+        """Calculates the shortest path to the nearest adjacent gate under capacity.
+
         Uses a lightweight Breadth-First Search (BFS) to traverse the in-memory 
-        graph, ensuring sub-millisecond execution time.
+        graph, ensuring sub-millisecond execution time to find a gate with 
+        capacity utilization under 60%.
         
         Args:
             congested_gate (str): The starting point that is currently congested.
-            current_gate_capacities (dict): The capacity data for all gates.
+            current_gate_capacities (Dict[str, Any]): The capacity data for all gates.
             
         Returns:
-            list[str]: The optimal path as a list of node IDs.
+            List[str]: The optimal path as a list of node IDs.
             
         Raises:
             ValueError: If the congested_gate does not exist in the graph.

@@ -3,32 +3,54 @@
 import json
 import logging
 import httpx
-from typing import Any
+from typing import Any, Dict, List, Optional
 
 from app.core.config import settings
 from app.services.routing import StadiumRoutingService
 from app.schemas.payloads import OperationalDirectiveResponse, SensorTelemetryInput
 
+
 logger = logging.getLogger(__name__)
 
+
 class OrchestratorAgent:
+    """Agent responsible for coordinating routing bypasses and generating LLM-powered directives.
+
+    This agent handles alert states by calculating a physical bypass path and 
+    generating an operational directive using a Language Model.
+
+    Attributes:
+        routing_service (StadiumRoutingService): The service used for calculating physical paths.
+        http_client (httpx.AsyncClient): The HTTP client used for calling external APIs.
     """
-    Agent responsible for coordinating routing bypasses and generating 
-    LLM-powered operational directives.
-    """
-    def __init__(self, routing_service: StadiumRoutingService):
+
+    def __init__(self, routing_service: StadiumRoutingService) -> None:
+        """Initializes the OrchestratorAgent.
+
+        Args:
+            routing_service (StadiumRoutingService): The routing service instance.
+        """
         self.routing_service = routing_service
         # Use an async HTTP client with a strict 5-second timeout
         self.http_client = httpx.AsyncClient(timeout=5.0)
 
-    async def close(self):
-        """Cleanup HTTP client resources."""
+    async def close(self) -> None:
+        """Cleanup HTTP client resources.
+        
+        Returns:
+            None
+        """
         await self.http_client.aclose()
 
-    async def handle_congestion_alert(self, telemetry: SensorTelemetryInput, all_gate_capacities: dict[str, Any]) -> OperationalDirectiveResponse:
-        """
-        Handles an alert state by calculating a bypass path and generating 
-        an operational directive via LLM or fallback.
+    async def handle_congestion_alert(self, telemetry: SensorTelemetryInput, all_gate_capacities: Dict[str, Any]) -> OperationalDirectiveResponse:
+        """Handles an alert state by calculating a bypass path and generating an operational directive.
+
+        Args:
+            telemetry (SensorTelemetryInput): The telemetry data triggering the alert.
+            all_gate_capacities (Dict[str, Any]): Dictionary containing the capacities of all gates.
+
+        Returns:
+            OperationalDirectiveResponse: The generated operational directive.
         """
         # 1. Compute deterministic physical bypass path via StadiumRoutingService
         try:
@@ -58,7 +80,16 @@ class OrchestratorAgent:
 
         return await self._generate_llm_directive(prompt, alternate_path)
 
-    async def _generate_llm_directive(self, prompt: str, alternate_path: list[str]) -> OperationalDirectiveResponse:
+    async def _generate_llm_directive(self, prompt: str, alternate_path: List[str]) -> OperationalDirectiveResponse:
+        """Generates an operational directive using an external LLM.
+
+        Args:
+            prompt (str): The prompt string constructed for the LLM.
+            alternate_path (List[str]): The calculated alternate path to fall back on if LLM fails.
+
+        Returns:
+            OperationalDirectiveResponse: The resulting operational directive from the LLM or fallback.
+        """
         if not settings.GEMINI_API_KEY:
             logger.warning("No GEMINI_API_KEY configured. Using fallback directive.")
             return self._get_fallback_directive(alternate_path)
@@ -94,8 +125,15 @@ class OrchestratorAgent:
         # Graceful degradation on failure
         return self._get_fallback_directive(alternate_path)
 
-    def _get_fallback_directive(self, alternate_path: list[str]) -> OperationalDirectiveResponse:
-        """Safe pre-configured routing directive text if LLM connection fails."""
+    def _get_fallback_directive(self, alternate_path: List[str]) -> OperationalDirectiveResponse:
+        """Generates a safe pre-configured routing directive if the LLM connection fails.
+
+        Args:
+            alternate_path (List[str]): The calculated alternate path to include in the directive.
+
+        Returns:
+            OperationalDirectiveResponse: A predefined fallback operational directive.
+        """
         if alternate_path:
             path_str = " -> ".join(alternate_path)
             strategy = f"Attention staff: Congestion detected. Redirect incoming crowd via {path_str}."

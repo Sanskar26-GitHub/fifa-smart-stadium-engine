@@ -1,11 +1,12 @@
 """API entrypoint and core routing."""
 
 import logging
+import os
 from contextlib import asynccontextmanager
+from typing import AsyncGenerator, Dict, Any
 
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse, HTMLResponse
-import os
 from fastapi.exceptions import RequestValidationError
 
 from app.schemas.payloads import SensorTelemetryInput, OperationalDirectiveResponse
@@ -22,10 +23,16 @@ logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
-    """
-    Asynchronous lifespan event to pre-load static stadium graph matrices 
-    and initialize AI agent components into memory to ensure zero cold-start latency.
+async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+    """Asynchronous lifespan event to pre-load static stadium graph matrices.
+
+    Initializes AI agent components into memory to ensure zero cold-start latency.
+
+    Args:
+        app (FastAPI): The FastAPI application instance.
+
+    Yields:
+        None: Yields control back to the application.
     """
     logger.info("Initializing stadium graph matrices and AI agents...")
     
@@ -53,14 +60,21 @@ app = FastAPI(
     openapi_url="/openapi.json",  # Explicitly forces the path to remain at root
     docs_url="/docs",
     lifespan=lifespan
-    )
+)
 
 
 @app.exception_handler(RequestValidationError)
-async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    """
-    Exception handler (acting as middleware) to intercept structural 
-    validation errors and return clean, sanitized JSON error bodies.
+async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Exception handler intercepting structural validation errors.
+
+    Acts as middleware to return clean, sanitized JSON error bodies.
+
+    Args:
+        request (Request): The incoming HTTP request.
+        exc (RequestValidationError): The validation exception raised.
+
+    Returns:
+        JSONResponse: A structured JSON response containing the error details.
     """
     errors = exc.errors()
     clean_errors = [
@@ -81,8 +95,14 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
 
 @app.get("/", response_class=HTMLResponse)
-async def serve_dashboard():
-    """Serves the main Smart Stadium telemetry dashboard UI."""
+async def serve_dashboard() -> HTMLResponse:
+    """Serves the main Smart Stadium telemetry dashboard UI.
+
+    Reads the HTML template from the local file system and returns it.
+
+    Returns:
+        HTMLResponse: The raw HTML content of the dashboard.
+    """
     template_path = os.path.join(os.path.dirname(__file__), "templates", "index.html")
     with open(template_path, "r", encoding="utf-8") as f:
         html_content = f.read()
@@ -90,9 +110,11 @@ async def serve_dashboard():
 
 
 @app.get("/health")
-async def health_check() -> dict[str, str]:
-    """
-    Lightweight health check endpoint returning system and token status.
+async def health_check() -> Dict[str, str]:
+    """Lightweight health check endpoint returning system and token status.
+
+    Returns:
+        Dict[str, str]: A dictionary containing the system status metrics.
     """
     return {
         "status": "online",
@@ -102,10 +124,17 @@ async def health_check() -> dict[str, str]:
 
 
 @app.post("/api/v1/telemetry", response_model=OperationalDirectiveResponse)
-async def ingest_telemetry(request: Request, telemetry: SensorTelemetryInput):
-    """
-    Ingests physical sensor telemetry, tracks overall gate capacities, 
-    and triggers AI crowd management if thresholds are exceeded.
+async def ingest_telemetry(request: Request, telemetry: SensorTelemetryInput) -> OperationalDirectiveResponse:
+    """Ingests physical sensor telemetry and tracks overall gate capacities.
+
+    Triggers AI crowd management if capacity thresholds are exceeded.
+
+    Args:
+        request (Request): The incoming HTTP request containing application state.
+        telemetry (SensorTelemetryInput): The validated telemetry payload.
+
+    Returns:
+        OperationalDirectiveResponse: The resulting operational directive from the crowd manager.
     """
     # 1. Update in-memory tracking of gate capacity dynamically
     request.app.state.gate_capacities[telemetry.gate_id] = {
